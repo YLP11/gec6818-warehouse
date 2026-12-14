@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超市后仓安全监测 · 云端看板</title>
+<style>
+:root{
+  --bg:#f2f6fa; --card:#ffffff; --ink:#1f2d3d; --sub:#7b8b9e;
+  --line:#e7eef5; --accent:#0d9aa8; --ok:#18a879; --bad:#e05252;
+  --shadow:0 6px 20px rgba(31,45,61,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:28px 20px;font-size:14px}
+.wrap{max-width:1080px;margin:0 auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:16px;padding:18px 24px;box-shadow:var(--shadow);margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:14px}
+.mark{width:44px;height:44px;border-radius:12px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:500}
+h1{font-size:18px;font-weight:500;letter-spacing:.5px}
+.brand p{color:var(--sub);font-size:11px;letter-spacing:1.5px;margin-top:4px}
+.status{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:20px;background:#f5f7fa;color:var(--sub);font-size:13px}
+.status i{width:8px;height:8px;border-radius:50%;background:#bcc7d2}
+.status.on{background:#e8f8f1;color:var(--ok)}
+.status.on i{background:var(--ok)}
+.status.off{background:#fdf0ef;color:var(--bad)}
+.status.off i{background:var(--bad)}
+.hero{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px}
+.metric{background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;position:relative}
+.metric:before{content:"";position:absolute;left:0;top:0;right:0;height:4px}
+.metric.fire:before{background:#ef7a6a}
+.metric.smoke:before{background:#e9a94f}
+.metric.env:before{background:var(--accent)}
+.metric.stock:before{background:var(--accent)}
+.metric .lab{color:var(--sub);font-size:13px;padding:20px 22px 0}
+.metric .val{font-size:34px;font-weight:500;padding:8px 22px 4px}
+.metric .val.good{color:var(--ok)}
+.metric .val.bad{color:var(--bad)}
+.metric .val.neutral{color:var(--accent)}
+.metric .foot{color:var(--sub);font-size:12px;padding:0 22px 20px}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+.panel{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:22px}
+.panel h2{font-size:15px;font-weight:500;margin-bottom:4px}
+.panel .hint{color:var(--sub);font-size:12px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--sub);font-weight:400;font-size:12px;padding:9px 10px;background:#f5f8fb}
+td{padding:11px 10px;border-bottom:1px solid var(--line);font-size:13px}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px}
+.tag.ok{background:#e8f8f1;color:var(--ok)}
+.tag.warn{background:#fff4e6;color:#d98b20}
+.tag.bad{background:#fdf0ef;color:var(--bad)}
+.tag.neutral{background:#eef1f5;color:#8a95a5}
+.bar{width:80px;height:7px;background:#eef1f5;border-radius:5px;overflow:hidden;display:inline-block;vertical-align:middle}
+.bar i{display:block;height:100%;border-radius:5px}
+.lvl-num{display:block;font-size:12px;color:var(--ink);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.muted{color:var(--sub)}
+.warnhint{margin:-4px 0 12px;padding:9px 12px;background:#fff7e6;border-radius:8px;color:#a86a12;font-size:12px;line-height:1.6}
+.bar i.ok{background:var(--ok)}
+.bar i.warn{background:#d98b20}
+.bar i.bad{background:var(--bad)}
+.num{font-variant-numeric:tabular-nums}
+.empty{color:var(--sub);padding:26px 0;text-align:center;font-size:13px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar input[type=search]{flex:1;min-width:150px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;font-size:12px;outline:none;background:#fff;color:var(--ink)}
+.toolbar input[type=search]:focus{border-color:var(--accent)}
+.btn{padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary:hover{opacity:.88;color:#fff}
+.filters{display:flex;gap:4px}
+.filters button{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--sub);font-size:12px;cursor:pointer}
+.filters button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.auto{display:flex;align-items:center;gap:5px;color:var(--sub);font-size:12px;white-space:nowrap;cursor:pointer}
+.auto input{accent-color:var(--accent)}
+.auto span{font-variant-numeric:tabular-nums;color:var(--accent)}
+.legend{color:var(--sub);font-size:11px;margin-bottom:8px}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--accent)}
+.sort-arrow{font-size:9px;color:var(--accent)}
+.act{white-space:nowrap}
+.act .btn{padding:4px 8px;font-size:11px;margin-left:4px}
+.act .btn.send{background:var(--accent);color:#fff;border-color:var(--accent)}
+.act .btn.del{color:var(--bad);border-color:#f0c7c2}
+.stock-in{width:52px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px;text-align:center;color:var(--ink);background:#fff}
+.stock-in:focus{border-color:var(--accent);outline:none}
+.editbar{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.editbar .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.editbar input{padding:6px 9px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--ink);background:#fff;outline:none}
+.editbar input:focus{border-color:var(--accent)}
+.editbar input.ph-loc{width:74px}
+.editbar input.ph-name{width:120px}
+.editbar input.ph-spec{width:120px}
+.editbar input.ph-num{width:62px}
+.editbar .lab{font-size:12px;color:var(--sub)}
+.pushmsg{font-size:12px;min-height:16px;margin-top:8px;color:var(--sub)}
+.pushmsg.ok{color:var(--ok)}
+.pushmsg.err{color:var(--bad)}
+.ai{background:#f6fafb;border-radius:12px;padding:16px;line-height:1.9;color:#39506a;font-size:13px;min-height:120px}
+.ai b{color:var(--accent);font-weight:500}
+.ai .note{color:var(--sub);font-size:11px;margin-top:12px;display:block}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:24px 0 8px}
+#err{color:var(--bad);font-size:13px;margin-bottom:12px;display:none}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">仓</div>
+      <div><h1>超市后仓安全监测与库存联动系统</h1><p>CLOUD DASHBOARD · 云端看板</p></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="status off" id="status"><i></i><span id="statusTxt">连接中</span></div>
+    </div>
+  </header>
+
+  <div id="err"></div>
+
+  <section class="hero">
+    <div class="metric fire">
+      <div class="lab">火焰状态</div>
+      <div class="val neutral" id="fVal">--</div>
+      <div class="foot">flame · 实时上报</div>
+    </div>
+    <div class="metric smoke">
+      <div class="lab">烟雾状态</div>
+      <div class="val neutral" id="sVal">--</div>
+      <div class="foot">smoke · 实时上报</div>
+    </div>
+    <div class="metric env">
+      <div class="lab">环境温度</div>
+      <div class="val neutral" id="tVal">--</div>
+      <div class="foot">temperature · 实时上报</div>
+    </div>
+    <div class="metric env">
+      <div class="lab">环境湿度</div>
+      <div class="val neutral" id="hVal">--</div>
+      <div class="foot">humidity · 实时上报</div>
+    </div>
+    <div class="metric stock">
+      <div class="lab">低库存种类</div>
+      <div class="val neutral" id="lVal">--</div>
+      <div class="foot">low_stock · 需要补货</div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>实时库存</h2>
+      <div class="hint">数据源：OneNET 物模型 · 浏览器直连云端 · 每 10 秒刷新</div>
+      <div class="warnhint" id="goodhint" style="display:none">商品详情未上报：请在 OneNET 物模型添加 string 属性 <b>goods_list</b>（只读），并把板子程序重新编译烧录。</div>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="搜索商品名 / 库位 / 规格…" oninput="onSearch(this.value)">
+        <div class="filters" id="filters">
+          <button data-f="all" class="active">全部</button>
+          <button data-f="ok">正常</button>
+          <button data-f="warn">不足</button>
+          <button data-f="bad">缺货</button>
+        </div>
+        <button class="btn" onclick="refresh()">⟳ 刷新</button>
+        <button class="btn" onclick="exportCsv()">↓ 导出补货表</button>
+        <label class="auto"><input type="checkbox" id="autoChk" checked onchange="toggleAuto(this.checked)"> 自动 <span id="cdTxt">10s</span></label>
+      </div>
+      <div class="legend" id="legend">共 0 种商品</div>
+      <table>
+        <thead><tr><th class="sortable" data-k="loc" onclick="sortBy('loc')">库位 <span class="sort-arrow" id="arr-loc"></span></th><th class="sortable" data-k="name" onclick="sortBy('name')">商品名称 <span class="sort-arrow" id="arr-name"></span></th><th>规格</th><th class="sortable" data-k="stock" onclick="sortBy('stock')">库存 <span class="sort-arrow" id="arr-stock"></span></th><th class="sortable" data-k="safe" onclick="sortBy('safe')">安全线 <span class="sort-arrow" id="arr-safe"></span></th><th>状态</th><th>水位</th><th>操作</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="empty">等待设备上报数据…</td></tr></tbody>
+      </table>
+      <div class="editbar">
+        <div class="row">
+          <span class="lab">新增商品</span>
+          <input class="ph-loc" id="nLoc" placeholder="库位">
+          <input class="ph-name" id="nName" placeholder="商品名称">
+          <input class="ph-spec" id="nSpec" placeholder="规格">
+          <input class="ph-num" id="nStock" placeholder="库存" type="number" min="0">
+          <input class="ph-num" id="nSafe" placeholder="安全线" type="number" min="0">
+          <button class="btn primary" onclick="cmdAdd()">＋ 新增下发</button>
+        </div>
+        <div class="pushmsg" id="editMsg"></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>实时告警速览</h2>
+      <div class="hint">规则引擎即时生成，不依赖网络</div>
+      <div class="ai" id="ai">正在读取云端数据…</div>
+    </section>
+  </div>
+
+  <footer>数据源：中国移动 OneNET 物联网开放平台 · 最后更新 <span id="ts">--</span> · 每 10 秒刷新 · <a href="javascript:setupToken()" style="color:var(--accent);cursor:pointer">⚙ 设置 Token</a></footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function setStatus(ok, msg){
+  const el = $('status');
+  el.className = 'status ' + (ok ? 'on' : 'off');
+  $('statusTxt').textContent = ok ? '云端在线' : '云端未连接';
+  $('err').style.display = (msg && !ok) ? 'block' : 'none';
+  $('err').textContent = msg || '';
+}
+
+function normalize(data){
+  const out = {};
+  const put = (k, v) => {
+    if (!k) return;
+    out[k] = (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  };
+  const putTracked = (k, v, hasValue) => {
+    if (!k) return;
+    out[k] = hasValue ? ((v && typeof v === 'object' && 'value' in v) ? v.value : v) : null;
+  };
+  if (Array.isArray(data)) {
+    data.forEach(it => {
+      if (!it || typeof it !== 'object') return;
+      if ('identifier' in it) putTracked(it.identifier, it.value, 'value' in it);
+      else if ('name' in it) putTracked(it.name, it.value, 'value' in it);
+      else Object.entries(it).forEach(([k, v]) => put(k, v));
+    });
+  } else if (data && typeof data === 'object') {
+    Object.entries(data).forEach(([k, v]) => put(k, v));
+  }
+  return out;
+}
+
+/* 解析板子上报的商品清单: "库位,名称,规格,库存,安全线|..." */
+function parseGoods(str){
+  const out = [];
+  if (!str || typeof str !== 'string') return out;
+  str.split('|').forEach(row => {
+    const f = row.split(',');
+    if (f.length >= 5) out.push({loc:f[0], name:f[1], spec:f[2], stock:Number(f[3]), safe:Number(f[4])});
+  });
+  return out;
+}
+
+/* ---- 交互状态 ---- */
+const uiState = { kw:'', filter:'all', sortKey:'', sortDir:1, auto:true };
+let currentList = [];
+let autoTimer = null, countTimer = null, nextRefreshAt = 0;
+const STATUS_TXT = { ok:'正常', warn:'不足', bad:'缺货' };
+const STATUS_ORDER = { bad:0, warn:1, ok:2 };
+
+function statusOf(g){
+  if (g.stock <= 0) return 'bad';
+  if (g.safe > 0 && g.stock < g.safe) return 'warn';
+  if (!g.hasDetail && g.stock < 10) return 'warn';
+  return 'ok';
+}
+
+function filteredList(){
+  let list = currentList.slice();
+  const kw = uiState.kw.trim().toLowerCase();
+  if (kw) list = list.filter(g => [g.loc, g.name, g.spec].some(v => String(v || '').toLowerCase().includes(kw)));
+  if (uiState.filter !== 'all') list = list.filter(g => statusOf(g) === uiState.filter);
+  if (uiState.sortKey) {
+    const k = uiState.sortKey;
+    list.sort((a, b) => {
+      let d;
+      if (k === 'status') d = STATUS_ORDER[statusOf(a)] - STATUS_ORDER[statusOf(b)];
+      else if (typeof a[k] === 'number') d = a[k] - b[k];
+      else d = String(a[k] || '').localeCompare(String(b[k] || ''), 'zh-CN');
+      return d * uiState.sortDir;
+    });
+  }
+  return list;
+}
+
+function renderTable(){
+  const body = $('rows');
+  const list = filteredList();
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="8" class="empty">' + (currentList.length ? '没有符合条件的商品' : '等待设备上报数据…') + '</td></tr>';
+  } else {
+    body.innerHTML = list.map(g => {
+      const st = statusOf(g), cls = st, txt = STATUS_TXT[st];
+      const max = g.safe > 0 ? g.safe * 2 : 20;
+      const pct = Math.min(100, Math.round(g.stock / max * 100));
+      const loc = String(g.loc).replace(/"/g, '&quot;');
+      return '<tr><td>' + g.loc + '</td><td>' + (g.hasDetail ? g.name : '<span class="muted">' + g.name + '</span>') + '</td>'
+        + '<td class="num">' + g.spec + '</td>'
+        + '<td class="num">' + g.stock + '</td><td class="num">' + (g.hasDetail ? g.safe : '--') + '</td>'
+        + '<td><span class="tag ' + cls + '">' + txt + '</span></td>'
+        + '<td><span class="lvl-num">' + g.stock + ' / ' + (g.hasDetail ? g.safe : '--') + '</span>'
+        + '<div class="bar"><i class="' + cls + '" style="width:' + pct + '%"></i></div></td>'
+        + '<td class="act"><input class="stock-in" id="stock_' + loc + '" type="number" min="0" value="' + g.stock + '">'
+        + '<button class="btn send" onclick="cmdSet(\'' + loc + '\')">下发</button>'
+        + '<button class="btn del" onclick="cmdDel(\'' + loc + '\')">删</button></td></tr>';
+    }).join('');
+  }
+  const c = { ok:0, warn:0, bad:0 };
+  currentList.forEach(g => c[statusOf(g)]++);
+  $('legend').textContent = '共 ' + currentList.length + ' 种商品 · 正常 ' + c.ok + ' · 不足 ' + c.warn + ' · 缺货 ' + c.bad + ' · 当前显示 ' + list.length + ' 条';
+  document.querySelectorAll('th[data-k]').forEach(th => {
+    const arr = $('arr-' + th.dataset.k);
+    if (arr) arr.textContent = uiState.sortKey === th.dataset.k ? (uiState.sortDir > 0 ? '▲' : '▼') : '';
+  });
+}
+
+function onSearch(v){ uiState.kw = v; renderTable(); }
+function setFilter(f, btn){
+  uiState.filter = f;
+  document.querySelectorAll('#filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+function sortBy(k){
+  if (uiState.sortKey === k) uiState.sortDir *= -1;
+  else { uiState.sortKey = k; uiState.sortDir = 1; }
+  renderTable();
+}
+function exportCsv(){
+  const rows = [['库位', '商品名称', '规格', '库存', '安全线', '状态']];
+  filteredList().forEach(g => rows.push([
+    g.loc, g.hasDetail ? g.name : '未上报商品详情', g.spec, g.stock,
+    g.hasDetail ? g.safe : '', STATUS_TXT[statusOf(g)]
+  ]));
+  const csv = '\ufeff' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  a.download = '后仓补货清单_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function updateCount(){
+  if (!uiState.auto) return;
+  const s = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+  $('cdTxt').textContent = s > 0 ? s + 's' : '刷新中';
+}
+function toggleAuto(on){
+  uiState.auto = on;
+  if (autoTimer) clearInterval(autoTimer);
+  if (countTimer) clearInterval(countTimer);
+  if (on) {
+    nextRefreshAt = Date.now() + 10000;
+    autoTimer = setInterval(refresh, 10000);
+    countTimer = setInterval(updateCount, 1000);
+  } else {
+    $('cdTxt').textContent = '已暂停';
+  }
+}
+
+function explain(flame, smoke, low, temperature, humidity, has){
+  if (!has) return '等待云端数据…<span class="note">设备上报后自动生成解读</span>';
+  const out = [];
+  if (flame) out.push('<b>【火焰】</b>检测到火焰异常（flame=' + flame + '），后仓可能存在明火风险，建议立即现场核查并暂停出库操作。');
+  if (smoke) out.push('<b>【烟雾】</b>烟雾传感器已触发（smoke=' + smoke + '），疑似燃烧或大量粉尘，建议检查通风与消防设施。');
+  if (temperature >= 30 || humidity >= 80) out.push('<b>【环境】</b>当前温度 ' + temperature + '°C、湿度 ' + humidity + '%，环境偏热或偏湿，建议检查通风、防潮及冷藏设备。');
+  if (low) out.push('<b>【库存】</b>当前有 ' + low + ' 种商品低于安全库存，建议尽快补货，避免影响正常出库。');
+  if (!out.length) out.push('当前火焰、烟雾、温湿度状态均正常，库存水平在安全范围内，系统运行稳定。');
+  return out.join('<br><br>');
+}
+
+function render(raw){
+  const p = normalize(raw);
+  const has = Object.keys(p).length > 0;
+  const flame = Number(p.flame || 0);
+  const smoke = Number(p.smoke || 0);
+  const temperature = Number(p.temperature || 0);
+  const humidity = Number(p.humidity || 0);
+  const low = Number(p.low_stock || 0);
+
+  const setVal = (id, text, cls) => { $(id).textContent = text; $(id).className = 'val ' + cls; };
+  setVal('fVal', has ? (flame ? '警告' : '正常') : '--', has ? (flame ? 'bad' : 'good') : 'neutral');
+  setVal('sVal', has ? (smoke ? '警告' : '正常') : '--', has ? (smoke ? 'bad' : 'good') : 'neutral');
+  setVal('tVal', has ? temperature + '°C' : '--', has ? ((temperature >= 30) ? 'bad' : 'good') : 'neutral');
+  setVal('hVal', has ? humidity + '%' : '--', has ? ((humidity >= 80) ? 'bad' : 'good') : 'neutral');
+  setVal('lVal', has ? String(low) : '--', has ? (low ? 'bad' : 'good') : 'neutral');
+
+  const detail = parseGoods(p.goods_list);
+  $('goodhint').style.display = detail.length ? 'none' : 'block';
+  if (detail.length) {
+    currentList = detail.map(g => Object.assign({}, g, { hasDetail:true }));
+  } else {
+    const locs = Object.keys(p).filter(k => /^[A-E]\d{2}$/.test(k)).sort();
+    currentList = locs.map(k => ({
+      loc:k, name:'未上报商品详情', spec:'--',
+      stock:Number(p[k]) || 0, safe:10, hasDetail:false
+    }));
+  }
+  renderTable();
+
+  $('ai').innerHTML = explain(flame, smoke, low, temperature, humidity, has);
+  $('ts').textContent = new Date().toLocaleString('zh-CN');
+
+}
+
+/* 商品下发: 网页编辑 -> OneNET 服务 goodsCmd -> 板子执行后更新本地库存 */
+function setEditMsg(text, ok){
+  const el = $('editMsg');
+  el.textContent = text;
+  el.className = 'pushmsg' + (ok === undefined ? '' : (ok ? ' ok' : ' err'));
+}
+async function sendGoodsCmd(cmd){
+  setEditMsg('下发中… ' + cmd);
+  try {
+    const r = await fetch('https://iot-api.heclouds.com/thingmodel/call-service', {
+      method: 'POST',
+      headers: { 'Authorization': getToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        product_id: PRODUCT_ID,
+        device_name: DEVICE_NAME,
+        identifier: 'goodsCmd',
+        params: { cmd: cmd }
+      })
+    });
+    const j = await r.json().catch(() => ({ error: '返回非 JSON' }));
+    if (!r.ok || j.code !== 0) throw new Error(j.msg || j.error || ('HTTP ' + r.status));
+    setEditMsg('已下发：' + cmd + '（板子收到后约 10 秒内上报新值）', true);
+    setTimeout(refresh, 1500);
+  } catch (e) {
+    setEditMsg('下发失败：' + e.message, false);
+  }
+}
+function cmdSet(loc){
+  const el = $('stock_' + loc);
+  if (!el) return;
+  const v = el.value.trim();
+  if (v === '' || Number(v) < 0 || !/^\d+$/.test(v)) { setEditMsg('库存需为非负整数', false); return; }
+  sendGoodsCmd('SET|' + loc + ',' + v);
+}
+function cmdDel(loc){
+  if (!window.confirm('确认删除库位 ' + loc + ' 的商品？')) return;
+  sendGoodsCmd('DEL|' + loc);
+}
+function cmdAdd(){
+  const loc = $('nLoc').value.trim().replace(/[,|]/g, '');
+  const name = $('nName').value.trim().replace(/[,|]/g, '');
+  const spec = $('nSpec').value.trim().replace(/[,|]/g, '');
+  const stock = $('nStock').value.trim();
+  const safe = $('nSafe').value.trim();
+  if (!loc || !name) { setEditMsg('库位和商品名称必填', false); return; }
+  if (!/^\d+$/.test(stock) || !/^\d+$/.test(safe)) { setEditMsg('库存和安全线需为非负整数', false); return; }
+  sendGoodsCmd('ADD|' + loc + ',' + name + ',' + (spec || '-') + ',' + stock + ',' + safe);
+  $('nLoc').value = $('nName').value = $('nSpec').value = $('nStock').value = $('nSafe').value = '';
+}
+
+/* API 配置: 直接在浏览器里调 OneNET(已验证允许跨域), 不再依赖本地脚本 */
+const PRODUCT_ID = '7i10ninl9g';
+const DEVICE_NAME = 'dev1';
+const API_URL = 'https://iot-api.heclouds.com/thingmodel/query-device-property'
+  + '?product_id=' + PRODUCT_ID + '&device_name=' + DEVICE_NAME;
+const DEFAULT_TOKEN = 'version=2022-05-01&res=userid%2F501254&et=1828195200&method=sha1&sign=tvnBwdYb14nfF91gZ5xRHYqMB7A%3D';
+const TOKEN_KEY = 'onenet_api_token';
+
+function getToken(){
+  return localStorage.getItem(TOKEN_KEY) || DEFAULT_TOKEN;
+}
+function setupToken(){
+  const cur = getToken();
+  const v = window.prompt(
+    '粘贴 OneNET API token（从 API 调试页复制的 authorization 整串）。\n'
+    + 'token 过期后重新复制一次粘进来即可，不用改代码：', cur);
+  if (v === null) return;
+  const val = v.trim();
+  if (val) localStorage.setItem(TOKEN_KEY, val);
+  else localStorage.removeItem(TOKEN_KEY);
+  refresh();
+}
+
+async function refresh(){
+  const token = getToken();
+  if (!token) { setStatus(false, '请先点右下角「设置 Token」粘贴 token'); render({}); return; }
+  try {
+    const r = await fetch(API_URL, {
+      headers: { 'Authorization': token }, cache:'no-store'
+    });
+    const j = await r.json();
+    if (j.code === 0) { setStatus(true); render(j.data); }
+    else { setStatus(false, '云端返回错误 code=' + j.code + '（token 可能已过期）'); render({}); }
+  } catch(e) {
+    setStatus(false, '网络错误：' + e.message);
+    render({});
+  }
+  if (uiState.auto) nextRefreshAt = Date.now() + 10000;
+}
+
+/* 绑定筛选按钮 */
+document.querySelectorAll('#filters button').forEach(b => {
+  b.addEventListener('click', () => setFilter(b.dataset.f, b));
+});
+toggleAuto(true);
+refresh();
+</script>
+</body>
+</html>
